@@ -732,7 +732,20 @@ func TestContainerServiceCreateExec(t *testing.T) {
 		Cmd  []string
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		gotPath = r.Method + " " + dockerTestPath(r.URL.Path)
+		path := dockerTestPath(r.URL.Path)
+		if r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "application/json")
+			switch path {
+			case "/containers/c1/json":
+				_, _ = w.Write([]byte(`{"Platform":"linux"}`))
+			case "/containers/win/json":
+				_, _ = w.Write([]byte(`{"Platform":"windows/amd64"}`))
+			default:
+				http.Error(w, "unexpected inspect", http.StatusForbidden)
+			}
+			return
+		}
+		gotPath = r.Method + " " + path
 		decodeErr = json.UnmarshalRead(r.Body, &got)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusCreated)
@@ -746,21 +759,29 @@ func TestContainerServiceCreateExec(t *testing.T) {
 	})
 
 	tests := []struct {
-		wantCmd []string
-		name    string
-		opts    ExecOptions
+		wantCmd     []string
+		containerID string
+		name        string
+		opts        ExecOptions
 	}{
-		{name: "default shell", wantCmd: []string{"/bin/sh"}},
-		{name: "explicit shell and user", opts: ExecOptions{Shell: "/bin/zsh", User: "www-data"}, wantCmd: []string{"/bin/zsh"}},
-		{name: "auto shell", opts: ExecOptions{Shell: AutoShell}, wantCmd: []string{"/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash || exec sh"}},
+		{name: "default shell", containerID: "c1", wantCmd: []string{"/bin/sh"}},
+		{name: "explicit shell and user", containerID: "custom", opts: ExecOptions{Shell: "/bin/zsh", User: "www-data"}, wantCmd: []string{"/bin/zsh"}},
+		{name: "auto shell", containerID: "c1", opts: ExecOptions{Shell: AutoShell}, wantCmd: []string{"/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash || exec sh"}},
+		{name: "Windows default", containerID: "win", wantCmd: []string{"cmd.exe", "/D"}},
+		{name: "Windows web default", containerID: "win", opts: ExecOptions{Shell: "/bin/sh"}, wantCmd: []string{"cmd.exe", "/D"}},
+		{name: "Windows auto", containerID: "win", opts: ExecOptions{Shell: AutoShell, User: "ContainerUser"}, wantCmd: []string{
+			"cmd.exe", "/D", "/S", "/C",
+			"where.exe /Q pwsh.exe 2>nul & if errorlevel 1 (where.exe /Q powershell.exe 2>nul & if errorlevel 1 (cmd.exe /D) else (powershell.exe -NoLogo)) else (pwsh.exe -NoLogo)",
+		}},
+		{name: "explicit Windows shell", containerID: "custom", opts: ExecOptions{Shell: "pwsh.exe"}, wantCmd: []string{"pwsh.exe"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			execID, err := svc.CreateExec(t.Context(), "c1", tt.opts)
+			execID, err := svc.CreateExec(t.Context(), tt.containerID, tt.opts)
 			require.NoError(t, err)
 			require.Equal(t, "exec-1", execID)
 			require.NoError(t, decodeErr)
-			require.Equal(t, "POST /containers/c1/exec", gotPath)
+			require.Equal(t, "POST /containers/"+tt.containerID+"/exec", gotPath)
 			require.Equal(t, tt.wantCmd, got.Cmd)
 			require.Equal(t, tt.opts.User, got.User)
 		})
