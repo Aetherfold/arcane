@@ -303,13 +303,14 @@ func agentHostInfo(ctx context.Context, dockerService *dockerInternal.DockerClie
 		return agent.AgentHostInfo{AgentVersion: config.Version}
 	}
 	return agent.AgentHostInfo{
-		Hostname:      result.Info.Name,
-		OS:            result.Info.OperatingSystem,
-		KernelVersion: result.Info.KernelVersion,
-		Architecture:  result.Info.Architecture,
-		DockerVersion: result.Info.ServerVersion,
-		AgentVersion:  config.Version,
-		MemoryBytes:   result.Info.MemTotal,
-		CPUs:          int32(result.Info.NCPU),
+		NetworkDrivers: dockerInternal.NetworkDrivers(result.Info.Plugins.Network, result.Info.OSType, result.Info.Swarm.ControlAvailable),
+		Hostname:       result.Info.Name,
+		OS:             result.Info.OperatingSystem,
+		KernelVersion:  result.Info.KernelVersion,
+		Architecture:   result.Info.Architecture,
+		DockerVersion:  result.Info.ServerVersion,
+		AgentVersion:   config.Version,
+		MemoryBytes:    result.Info.MemTotal,
+		CPUs:           int32(result.Info.NCPU),
 	}
 }

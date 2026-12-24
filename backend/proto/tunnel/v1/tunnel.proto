@@ -54,6 +54,12 @@ message AgentHostInfo {
   string agent_version = 6;
   int32 cpus = 7;
   int64 memory_bytes = 8;
+  NetworkDriverOptions network_drivers = 9;
+}
+
+message NetworkDriverOptions {
+  repeated string drivers = 1;
+  string default_driver = 2;
 }
 
 message RegisterResponse {

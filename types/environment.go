@@ -67,6 +67,8 @@ type (
 		LastHeartbeat        *time.Time            `json:"lastHeartbeat,omitempty" readOnly:"true"`
 		AgentMTLSCertificate *AgentMTLSCertificate `json:"agentMTLSCertificate,omitempty" readOnly:"true"`
 
+		NetworkDrivers *NetworkDriverOptions `json:"networkDrivers,omitempty" readOnly:"true"`
+
 		AgentHost *AgentHostInfo `json:"agentHost,omitempty" readOnly:"true"`
 
 		// Set only on the local environment; false means the manager never connects to its own Docker.

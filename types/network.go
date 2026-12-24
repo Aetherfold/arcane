@@ -30,6 +30,11 @@ type (
 		MacAddress  string `json:"macAddress"`
 	}
 
+	NetworkDriverOptions struct {
+		Drivers       []string `json:"drivers"`
+		DefaultDriver string   `json:"defaultDriver"`
+	}
+
 	NetworkUsageCounts struct {
 		Inuse  int `json:"inuse"`
 		Unused int `json:"unused"`

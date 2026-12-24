@@ -175,3 +175,26 @@ func newTestWebSocketTunnel(t *testing.T, envID string) (*agent.AgentTunnel, fun
 		server.Close()
 	}
 }
+
+func TestListerNetworkDriversByRegistration(t *testing.T) {
+	tunnels := agent.NewTunnelRegistry()
+	lister := NewLister(ListerParams{Tunnels: tunnels, Config: &config.Config{LocalDockerEnabled: true}})
+	local := &types.NetworkDriverOptions{Drivers: []string{"bridge"}, DefaultDriver: "bridge"}
+	remote := &types.NetworkDriverOptions{Drivers: []string{"nat", "transparent"}, DefaultDriver: "nat"}
+	lister.localNetworkDrivers.Store(local)
+
+	tunnel := agent.NewAgentTunnel(agent.AgentTunnelConfig{
+		EnvironmentID: "remote",
+		Conn:          agent.NewGRPCManagerTunnelConn(nil),
+		Host:          &agent.AgentHostInfo{NetworkDrivers: remote},
+	})
+	result, err := tunnels.RegisterSession(t.Context(), tunnel)
+	require.NoError(t, err)
+	require.True(t, result.Accepted, result.Reason)
+
+	require.Equal(t, remote, lister.ApplyRuntimeState(types.Environment{ID: "remote"}).NetworkDrivers)
+	require.Equal(t, local, lister.ApplyRuntimeState(types.Environment{ID: "0"}).NetworkDrivers)
+	require.Nil(t, lister.ApplyRuntimeState(types.Environment{ID: "other"}).NetworkDrivers)
+	tunnels.Unregister("remote")
+	require.Nil(t, lister.ApplyRuntimeState(types.Environment{ID: "remote"}).NetworkDrivers)
+}

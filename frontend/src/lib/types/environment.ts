@@ -1,3 +1,5 @@
+import type { NetworkDriverOptions } from './network.js';
+
 export type EnvironmentStatus = 'online' | 'offline' | 'error' | 'pending';
 
 export type AgentMTLSCertificate = {
@@ -52,6 +54,7 @@ export type Environment = {
 	lastHeartbeat?: string;
 	lastSeen?: string;
 	agentMTLSCertificate?: AgentMTLSCertificate;
+	networkDrivers?: NetworkDriverOptions;
 	agentHost?: AgentHostInfo;
 	agentTunnelStats?: AgentTunnelStats;
 	localDockerEnabled?: boolean;
