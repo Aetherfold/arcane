@@ -9,6 +9,7 @@ import (
 	"github.com/go-openapi/testify/v2/require"
 
 	tunnelpb "getarcane.dev/arcane/v3/proto/tunnel/v1"
+	"getarcane.dev/types/v3"
 )
 
 type (
@@ -34,14 +35,15 @@ func TestTunnelMessageToAgentProto_Register(t *testing.T) {
 
 func TestTunnelMessageToAgentProto_RegisterHost(t *testing.T) {
 	host := &AgentHostInfo{
-		Hostname:      "edge-1",
-		OS:            "Debian GNU/Linux 13",
-		KernelVersion: "6.12.0",
-		Architecture:  "x86_64",
-		DockerVersion: "28.5.0",
-		AgentVersion:  "3.0.0",
-		MemoryBytes:   8 << 30,
-		CPUs:          4,
+		NetworkDrivers: &types.NetworkDriverOptions{Drivers: []string{"bridge", "macvlan"}, DefaultDriver: "bridge"},
+		Hostname:       "edge-1",
+		OS:             "Debian GNU/Linux 13",
+		KernelVersion:  "6.12.0",
+		Architecture:   "x86_64",
+		DockerVersion:  "28.5.0",
+		AgentVersion:   "3.0.0",
+		MemoryBytes:    8 << 30,
+		CPUs:           4,
 	}
 	protoMsg, err := tunnelMessageToAgentProto(&TunnelMessage{
 		Type:       MessageTypeRegister,

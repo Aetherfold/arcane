@@ -16,6 +16,7 @@ import (
 	"kit.getarcane.app/concurrency"
 
 	tunnelpb "getarcane.dev/arcane/v3/proto/tunnel/v1"
+	"getarcane.dev/types/v3"
 )
 
 type (
@@ -228,14 +229,15 @@ type (
 	}
 
 	AgentHostInfo struct {
-		Hostname      string `json:"hostname,omitempty"`
-		OS            string `json:"os,omitempty"`
-		KernelVersion string `json:"kernel_version,omitempty"`
-		Architecture  string `json:"architecture,omitempty"`
-		DockerVersion string `json:"docker_version,omitempty"`
-		AgentVersion  string `json:"agent_version,omitempty"`
-		MemoryBytes   int64  `json:"memory_bytes,omitempty"`
-		CPUs          int32  `json:"cpus,omitempty"`
+		NetworkDrivers *types.NetworkDriverOptions `json:"network_drivers,omitempty"`
+		Hostname       string                      `json:"hostname,omitempty"`
+		OS             string                      `json:"os,omitempty"`
+		KernelVersion  string                      `json:"kernel_version,omitempty"`
+		Architecture   string                      `json:"architecture,omitempty"`
+		DockerVersion  string                      `json:"docker_version,omitempty"`
+		AgentVersion   string                      `json:"agent_version,omitempty"`
+		MemoryBytes    int64                       `json:"memory_bytes,omitempty"`
+		CPUs           int32                       `json:"cpus,omitempty"`
 	}
 
 	TunnelRuntimeState struct {

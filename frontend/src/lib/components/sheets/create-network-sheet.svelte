@@ -11,6 +11,7 @@
 	import * as ResponsiveDialog from '#lib/components/ui/responsive-dialog/index.js';
 	import { Textarea } from '#lib/components/ui/textarea/index.js';
 	import { m } from '#lib/paraglide/messages.js';
+	import { environmentStore } from '#lib/stores/environment.store.svelte.js';
 	import type { NetworkIPAMConfig, NetworkCreateOptions } from '#lib/types/network.js';
 	import { destinationEnvironmentId } from '#lib/utils/environments.js';
 	import { keyValueRowsToRecord, parseKeyValuePairs } from '#lib/utils/form-parsers.js';
@@ -29,17 +30,22 @@
 	let pickedEnvironmentId = $state('');
 	const environmentId = $derived(destinationEnvironmentId(pickedEnvironmentId, 'networks:create'));
 
-	const drivers = [
-		{ value: 'bridge', label: m.bridge() },
-		{ value: 'overlay', label: m.networks_overlay() },
-		{ value: 'macvlan', label: m.networks_macvlan() },
-		{ value: 'ipvlan', label: m.networks_ipvlan() },
-		{ value: 'none', label: m.none() }
-	];
+	const destination = $derived(environmentStore.available.find((env) => env.id === environmentId));
+	const snapshot = $derived(destination?.networkDrivers);
+	const driverLabels = new Map([
+		['bridge', m.bridge()],
+		['overlay', m.networks_overlay()],
+		['macvlan', m.networks_macvlan()],
+		['ipvlan', m.networks_ipvlan()],
+		['nat', 'NAT'],
+		['l2bridge', 'L2Bridge'],
+		['l2tunnel', 'L2Tunnel']
+	]);
+	const drivers = $derived((snapshot?.drivers ?? []).map((value) => ({ value, label: driverLabels.get(value) ?? value })));
 
 	const formSchema = z.object({
 		networkName: z.string().min(1, m.network_name_required()),
-		networkDriver: z.string().min(1, m.common_driver_required()),
+		networkDriver: z.string(),
 		internal: z.boolean().default(false),
 		networkLabels: z.string().optional().default(''),
 		driverOptions: z.string().optional().default(''),
@@ -51,7 +57,7 @@
 
 	const form = createForm<typeof formSchema>(formSchema, {
 		networkName: '',
-		networkDriver: 'bridge',
+		networkDriver: '',
 		internal: false,
 		networkLabels: '',
 		driverOptions: '',
@@ -63,7 +69,22 @@
 
 	let labels = $state<KeyValueRow[]>([{ key: '', value: '' }]);
 
+	// A heartbeat can replace the environment object without changing its registration.
+	// Reset only on a new destination, session or default, never on a status update.
+	const preferredDriver = $derived(snapshot?.defaultDriver ?? '');
+	const sessionId = $derived(destination?.agentSessionId);
+	const registration = $derived({ environmentId, sessionId, preferredDriver });
+	$effect(() => {
+		if (!open) return;
+		form.inputs.networkDriver.value = registration.preferredDriver;
+		form.inputs.driverOptions.value = '';
+	});
+
+	// With an older agent there is no snapshot. Omit the driver and let Docker choose.
+	const driverReady = $derived(!snapshot || drivers.some(({ value }) => value === form.inputs.networkDriver.value));
+
 	function handleSubmit() {
+		if (!driverReady || isLoading) return;
 		const data = form.validate();
 		if (!data) return;
 
@@ -72,7 +93,7 @@
 		const driverOptions = parseKeyValuePairs(data.driverOptions || '');
 
 		const options: NetworkCreateOptions = {
-			driver: data.networkDriver,
+			driver: snapshot ? data.networkDriver : undefined,
 			internal: data.internal,
 			labels: Object.keys(finalLabels).length > 0 ? finalLabels : undefined,
 			options: Object.keys(driverOptions).length > 0 ? driverOptions : undefined
@@ -148,7 +169,12 @@
 			label={m.network_driver_label()}
 			description={m.network_driver_description()}
 			options={drivers}
-			placeholder={m.select_a_driver_placeholder()}
+			disabled={isLoading || !drivers.length}
+			placeholder={!snapshot
+				? m.common_default()
+				: drivers.length
+					? m.select_a_driver_placeholder()
+					: m.common_no_results_found()}
 		/>
 
 		<div class="space-y-4">
@@ -287,7 +313,7 @@
 			bind:open
 			onCancel={() => handleOpenChange(false)}
 			cancelDisabled={isLoading}
-			submitDisabled={isLoading}
+			submitDisabled={isLoading || !driverReady}
 			submitLoading={isLoading}
 			onSubmit={handleSubmit}
 			submitLabel={m.common_create_button({ resource: m.resource_network_cap() })}

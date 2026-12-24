@@ -271,6 +271,34 @@ func (s *DockerClientService) RefreshClient(ctx context.Context) error {
 	return nil
 }
 
+// NetworkDrivers builds the network creation choices from the engine's registration snapshot.
+func NetworkDrivers(advertised []string, osType string, swarmManager bool) *types.NetworkDriverOptions {
+	drivers := make([]string, 0, len(advertised))
+	for _, name := range advertised {
+		name = strings.TrimSpace(name)
+		switch name {
+		case "", "host", "none", "null":
+			// Built-in host and null networks are singletons.
+			continue
+		case "overlay":
+			if !swarmManager {
+				continue
+			}
+		}
+		drivers = append(drivers, name)
+	}
+	slices.Sort(drivers)
+	drivers = slices.Compact(drivers)
+	preferred := "bridge"
+	if strings.EqualFold(osType, "windows") {
+		preferred = "nat"
+	}
+	if !slices.Contains(drivers, preferred) {
+		preferred = ""
+	}
+	return &types.NetworkDriverOptions{Drivers: drivers, DefaultDriver: preferred}
+}
+
 func (s *DockerClientService) Hostname(ctx context.Context) string {
 	// Best-effort lookup: ignore errors so callers can fall back on an empty hostname.
 	info, _ := s.Call(ctx, TimeoutDockerAPI, func(ctx context.Context, cli *mobyClient.Client) (mobyClient.SystemInfoResult, error) {

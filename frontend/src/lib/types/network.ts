@@ -20,6 +20,11 @@ export interface NetworkContainerEndpoint {
 	macAddress: string;
 }
 
+export interface NetworkDriverOptions {
+	drivers: string[];
+	defaultDriver: string;
+}
+
 export interface NetworkUsageCounts {
 	inuse: number;
 	unused: number;

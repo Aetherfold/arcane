@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 
 	"go.uber.org/fx"
 
@@ -21,9 +22,10 @@ import (
 
 type (
 	Lister struct {
-		db      *database.DB
-		tunnels *agent.TunnelRegistry
-		config  *config.Config
+		localNetworkDrivers atomic.Pointer[types.NetworkDriverOptions]
+		db                  *database.DB
+		tunnels             *agent.TunnelRegistry
+		config              *config.Config
 	}
 
 	ListerParams struct {
@@ -207,6 +209,7 @@ func (l *Lister) ApplyRuntimeState(env types.Environment) types.Environment {
 			ConnectedAt:          env.ConnectedAt,
 			LastHeartbeat:        env.LastHeartbeat,
 			AgentMTLSCertificate: env.AgentMTLSCertificate,
+			NetworkDrivers:       l.localNetworkDrivers.Load(),
 			AgentHost:            env.AgentHost,
 			AgentTunnelStats:     env.AgentTunnelStats,
 			LocalDockerEnabled:   new(l.config.LocalDockerEnabled),
@@ -245,6 +248,7 @@ func (l *Lister) ApplyRuntimeState(env types.Environment) types.Environment {
 		ConnectedAt:          kit.FromPtr(runtimeState).ConnectedAt,
 		LastHeartbeat:        kit.FromPtr(runtimeState).LastHeartbeat,
 		AgentMTLSCertificate: env.AgentMTLSCertificate,
+		NetworkDrivers:       kit.FromPtr(kit.FromPtr(runtimeState).Host).NetworkDrivers,
 		AgentHost:            agentHostInfo(runtimeState),
 		AgentTunnelStats:     agentTunnelStats(runtimeState, l.tunnels.History(env.ID)),
 		LocalDockerEnabled:   nil,

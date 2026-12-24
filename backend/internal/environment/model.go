@@ -60,6 +60,7 @@ func (e *Environment) toDTO() types.Environment {
 		ConnectedAt:          nil,
 		LastHeartbeat:        nil,
 		AgentMTLSCertificate: nil,
+		NetworkDrivers:       nil,
 		AgentHost:            nil,
 		AgentTunnelStats:     nil,
 		LocalDockerEnabled:   nil,

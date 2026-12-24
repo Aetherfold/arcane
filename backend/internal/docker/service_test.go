@@ -801,3 +801,23 @@ func newDockerPingTestServerWithHandler(t *testing.T, handler http.HandlerFunc) 
 
 	return server
 }
+
+func TestNetworkDriverOptions(t *testing.T) {
+	for _, tt := range []struct {
+		name, osType, preferred string
+		advertised, want        []string
+		manager                 bool
+	}{
+		{name: "standalone", osType: "linux", advertised: []string{"host", "null", "none", "overlay", "bridge", "ipvlan", "bridge", " "}, want: []string{"bridge", "ipvlan"}, preferred: "bridge"},
+		{name: "Windows", osType: "windows", advertised: []string{"transparent", "l2bridge", "nat", "null"}, want: []string{"l2bridge", "nat", "transparent"}, preferred: "nat"},
+		{name: "swarm manager", osType: "linux", manager: true, advertised: []string{"overlay", "bridge"}, want: []string{"bridge", "overlay"}, preferred: "bridge"},
+		{name: "no implicit plugin selection", osType: "windows", advertised: []string{" vendor/plugin:v2 "}, want: []string{"vendor/plugin:v2"}},
+		{name: "no report", osType: "linux", want: []string{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			got := NetworkDrivers(tt.advertised, tt.osType, tt.manager)
+			require.Equal(t, tt.want, got.Drivers)
+			require.Equal(t, tt.preferred, got.DefaultDriver)
+		})
+	}
+}

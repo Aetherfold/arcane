@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	tunnelpb "getarcane.dev/arcane/v3/proto/tunnel/v1"
+	"getarcane.dev/types/v3"
 )
 
 var errUnknownTunnelPayload = errors.New("unknown tunnel payload type")
@@ -92,15 +93,23 @@ func agentHostInfoToProto(host *AgentHostInfo) *tunnelpb.AgentHostInfo {
 	if host == nil {
 		return nil
 	}
+	var drivers *tunnelpb.NetworkDriverOptions
+	if options := host.NetworkDrivers; options != nil {
+		drivers = tunnelpb.NetworkDriverOptions_builder{
+			Drivers:       slices.Clone(options.Drivers),
+			DefaultDriver: options.DefaultDriver,
+		}.Build()
+	}
 	return tunnelpb.AgentHostInfo_builder{
-		Hostname:      host.Hostname,
-		Os:            host.OS,
-		KernelVersion: host.KernelVersion,
-		Architecture:  host.Architecture,
-		DockerVersion: host.DockerVersion,
-		AgentVersion:  host.AgentVersion,
-		Cpus:          host.CPUs,
-		MemoryBytes:   host.MemoryBytes,
+		NetworkDrivers: drivers,
+		Hostname:       host.Hostname,
+		Os:             host.OS,
+		KernelVersion:  host.KernelVersion,
+		Architecture:   host.Architecture,
+		DockerVersion:  host.DockerVersion,
+		AgentVersion:   host.AgentVersion,
+		Cpus:           host.CPUs,
+		MemoryBytes:    host.MemoryBytes,
 	}.Build()
 }
 
@@ -108,14 +117,22 @@ func protoToAgentHostInfo(host *tunnelpb.AgentHostInfo) *AgentHostInfo {
 	if host == nil {
 		return nil
 	}
+	var drivers *types.NetworkDriverOptions
+	if options := host.GetNetworkDrivers(); options != nil {
+		drivers = &types.NetworkDriverOptions{
+			Drivers:       slices.Clone(options.GetDrivers()),
+			DefaultDriver: options.GetDefaultDriver(),
+		}
+	}
 	return &AgentHostInfo{
-		Hostname:      host.GetHostname(),
-		OS:            host.GetOs(),
-		KernelVersion: host.GetKernelVersion(),
-		Architecture:  host.GetArchitecture(),
-		DockerVersion: host.GetDockerVersion(),
-		AgentVersion:  host.GetAgentVersion(),
-		CPUs:          host.GetCpus(),
-		MemoryBytes:   host.GetMemoryBytes(),
+		NetworkDrivers: drivers,
+		Hostname:       host.GetHostname(),
+		OS:             host.GetOs(),
+		KernelVersion:  host.GetKernelVersion(),
+		Architecture:   host.GetArchitecture(),
+		DockerVersion:  host.GetDockerVersion(),
+		AgentVersion:   host.GetAgentVersion(),
+		CPUs:           host.GetCpus(),
+		MemoryBytes:    host.GetMemoryBytes(),
 	}
 }

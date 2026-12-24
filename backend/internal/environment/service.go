@@ -380,9 +380,25 @@ func (s *EnvironmentService) ResolveEnvironmentName(ctx context.Context, environ
 }
 
 func (s *EnvironmentService) EnsureLocalEnvironment(ctx context.Context, appUrl string) error {
+	// The manager's local endpoint has no agent tunnel. Capture its drivers once
+	// during local registration, and reuse the same info for the display name.
+	var engineName string
+	if !s.config.AgentEnabled && s.dockerService.LocalDockerEnabled() {
+		result, infoErr := s.dockerService.Call(ctx, dockerInternal.TimeoutDockerAPI, func(ctx context.Context, client *mobyClient.Client) (mobyClient.SystemInfoResult, error) {
+			return client.Info(ctx, mobyClient.InfoOptions{})
+		})
+		if infoErr != nil {
+			s.localNetworkDrivers.Store(nil)
+			slog.WarnContext(ctx, "Local network drivers unavailable at registration", "error", infoErr)
+		} else {
+			info := result.Info
+			engineName = strings.TrimSpace(info.Name)
+			s.localNetworkDrivers.Store(dockerInternal.NetworkDrivers(info.Plugins.Network, info.OSType, info.Swarm.ControlAvailable))
+		}
+	}
 	hostName := func() string {
 		osHostName, _ := os.Hostname()
-		return cmp.Or(s.dockerService.Hostname(ctx), strings.TrimSpace(osHostName), localEnvironmentFallbackName)
+		return cmp.Or(engineName, strings.TrimSpace(osHostName), localEnvironmentFallbackName)
 	}
 
 	var existingEnv Environment
