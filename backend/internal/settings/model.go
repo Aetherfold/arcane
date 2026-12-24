@@ -14,6 +14,8 @@ import (
 
 	"github.com/robfig/cron/v3"
 
+	mobyClient "github.com/moby/moby/client"
+
 	kit "kit.getarcane.app"
 	"kit.getarcane.app/normalization"
 
@@ -139,7 +141,7 @@ type (
 		GpuType                               SettingVariable `key:"gpuType" default:"auto" meta:"label=GPU Type;type=select;values=auto|nvidia|amd|intel;keywords=gpu,type,vendor,nvidia,amd,intel;category=internal;description=GPU vendor to monitor, or auto to detect it"`
 		AnalyticsEnabled                      SettingVariable `key:"analyticsEnabled,manager" default:"true" meta:"label=Anonymous Analytics;type=boolean;keywords=analytics,telemetry,heartbeat,usage,anonymous;category=internal;description=Send an anonymous usage heartbeat"`
 		UpdateCheckEnabled                    SettingVariable `key:"updateCheckEnabled,manager" default:"true" meta:"label=Update Check;type=boolean;keywords=update,check,version,release,upgrade;category=internal;description=Check for new Arcane releases"`
-		DockerHost                            SettingVariable `key:"dockerHost,authrequired" env:"DOCKER_HOST" default:"unix:///var/run/docker.sock" meta:"label=Docker Host;type=text;keywords=docker,host,daemon,socket,unix,remote;category=internal;description=URI for Docker daemon"`
+		DockerHost                            SettingVariable `key:"dockerHost,authrequired" env:"DOCKER_HOST" meta:"label=Docker Host;type=text;keywords=docker,host,daemon,socket,unix,remote;category=internal;description=URI for Docker daemon"`
 		BuildProvider                         SettingVariable `key:"buildProvider,authrequired" default:"local" meta:"label=Build Provider;type=select;values=local|depot;keywords=build,buildkit,depot,provider,remote,local;category=build;description=Default build provider (local or depot)" catmeta:"id=build;title=Build;icon=code;url=/settings/builds;description=Configure BuildKit and Depot build settings"`
 		BuildHistoryRetentionDays             SettingVariable `key:"buildHistoryRetentionDays,authrequired" default:"30" meta:"label=Build History Retention;type=integer;min=0;keywords=build,history,retention,days,cleanup,image;category=build;description=Delete completed and failed image build records older than this many days. Set 0 to disable age-based cleanup."`
 		BuildDefaultPlatforms                 SettingVariable `key:"buildDefaultPlatforms,authrequired" default:"" meta:"label=Default Platforms;type=text;keywords=build,platforms,architecture;category=build;description=Comma-separated target platforms for manual builds"`
@@ -377,6 +379,9 @@ func buildSettingsFieldCache() {
 			isEncrypted:         slices.Contains(attrList, "sensitive") && !slices.Contains(attrList, "internal"),
 			isInternal:          slices.Contains(attrList, "internal"),
 			scope:               settingScope(slices.Contains(attrList, "manager"), metaTag["category"]),
+		}
+		if key == "dockerHost" {
+			meta.defaultValue = mobyClient.DefaultDockerHost
 		}
 		ordered = append(ordered, meta)
 		byKey[key] = meta

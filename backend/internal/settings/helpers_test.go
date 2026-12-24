@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/go-openapi/testify/v2/require"
@@ -16,6 +17,20 @@ func TestLoadEnv(t *testing.T) {
 	require.NotContains(t, env, "baseServerUrl")
 	require.Equal(t, "arcane-external", env.ValueOrDefault("trivyNetwork"))
 	require.Equal(t, "http://localhost", env.ValueOrDefault("baseServerUrl"))
+}
+
+func TestDockerHostDefault(t *testing.T) {
+	want := "unix:///var/run/docker.sock"
+	if runtime.GOOS == "windows" {
+		want = "npipe:////./pipe/docker_engine"
+	}
+	require.Equal(t, want, Env{}.ValueOrDefault("dockerHost"))
+
+	const custom = "tcp://docker.example:2376"
+	t.Setenv("DOCKER_HOST", custom)
+	env, err := LoadEnv()
+	require.NoError(t, err)
+	require.Equal(t, custom, env.ValueOrDefault("dockerHost"))
 }
 
 func TestLoadEnvJoinsInvalidValues(t *testing.T) {
