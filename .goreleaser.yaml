@@ -72,6 +72,7 @@ builds:
     goos:
       - linux
       - darwin
+      - windows
     goarch:
       - amd64
       - arm64
@@ -88,6 +89,15 @@ builds:
       - rva20u64
     ignore:
       - goos: darwin
+        goarch: riscv64
+      # The native Windows agent currently targets x64 servers only.
+      - goos: windows
+        goarch: '386'
+      - goos: windows
+        goarch: arm
+      - goos: windows
+        goarch: arm64
+      - goos: windows
         goarch: riscv64
     ldflags:
       - -w -s

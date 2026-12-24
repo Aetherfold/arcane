@@ -2672,15 +2672,39 @@ func (s *ContainerService) CalculateStatusCounts(items []types.ContainerSummary)
 	}
 }
 
+func containerShellCommand(platform string, auto bool) []string {
+	osName, _, _ := strings.Cut(platform, "/")
+	if strings.EqualFold(osName, "windows") {
+		if !auto {
+			return []string{"cmd.exe", "/D"}
+		}
+		// Probe inside the container. Branch before launching the shell so a
+		// nonzero exit from PowerShell cannot open another interactive session.
+		const probe = "where.exe /Q pwsh.exe 2>nul & if errorlevel 1 (" +
+			"where.exe /Q powershell.exe 2>nul & if errorlevel 1 (cmd.exe /D) else (powershell.exe -NoLogo)" +
+			") else (pwsh.exe -NoLogo)"
+		return []string{"cmd.exe", "/D", "/S", "/C", probe}
+	}
+	if auto {
+		return []string{"/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash || exec sh"}
+	}
+	return []string{"/bin/sh"}
+}
+
 func (s *ContainerService) CreateExec(ctx context.Context, containerID string, opts ExecOptions) (string, error) {
 	dockerClient, err := s.dockerService.GetClient(ctx)
 	if err != nil {
 		return "", fmt.Errorf("failed to connect to Docker: %w", err)
 	}
 
-	cmd := []string{cmp.Or(opts.Shell, "/bin/sh")}
-	if opts.Shell == AutoShell {
-		cmd = []string{"/bin/sh", "-c", "command -v bash >/dev/null 2>&1 && exec bash || exec sh"}
+	cmd := []string{opts.Shell}
+	// The web terminal sends /bin/sh even when the user has no shell preference.
+	if opts.Shell == "" || opts.Shell == "/bin/sh" || opts.Shell == AutoShell {
+		info, inspectErr := s.GetContainerByReference(ctx, containerID)
+		if inspectErr != nil {
+			return "", fmt.Errorf("inspect container for shell selection: %w", inspectErr)
+		}
+		cmd = containerShellCommand(info.Platform, opts.Shell == AutoShell)
 	}
 
 	execResp, err := dockerClient.ExecCreate(ctx, containerID, mobyClient.ExecCreateOptions{

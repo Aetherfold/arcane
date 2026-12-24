@@ -12,7 +12,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -tags exclude_fronten
 go version -m ../arcane-agent.exe
 ```
 
-The [release configuration](.goreleaser.yaml#L64) uses the same backend entry point with the frontend excluded. The review build omitted release metadata and signing. Its module list included Moby client v0.6.4 and go-winio v0.6.4.
+The [release configuration](.goreleaser.yaml#L64) includes a Windows AMD64 agent binary. The manager, CLI and Linux container image targets are unchanged. The review build omitted release metadata and signing. Its module list included Moby client v0.6.4 and go-winio v0.6.4.
 
 ## What the agent runs
 
@@ -20,12 +20,24 @@ The [tunnel](backend/pkg/agent/mux_agent.go#L40) dispatches permitted requests t
 
 - [Docker host resolution](backend/pkg/startup/dockerhost.go#L13) preserves an explicit endpoint. The [Windows Moby client](https://github.com/moby/moby/blob/79882c46a6b504288b5f4123422209881a4c4fbd/client/client_windows.go#L12) includes a named pipe dialler.
 - Linux build constraints isolate [identity changes](backend/pkg/startup/runtime_identity_linux.go) and [TCP user timeout handling](backend/pkg/httpx/socket_linux.go). Leave PUID and PGID unset for a native process.
-- Check the [shell defaults](backend/internal/container/service.go#L2681) and [restore helper](backend/internal/volume/children/backup/children/restore/service.go#L367) separately. They use Unix commands. Verify network drivers, Compose paths and host disk reporting before enabling those features.
+- The [restore helper](backend/internal/volume/children/backup/children/restore/service.go#L367) still uses Unix commands. Verify network drivers, Compose paths and host disk reporting before enabling those features.
+
+## Check the terminal
+
+The [exec handler](backend/internal/container/service.go#L2675) uses the target container’s reported platform. A Linux manager can therefore open a terminal on a Windows agent. The agent needs container inspect access for the default and Auto choices.
+
+| Selection | Windows container | Linux container |
+| --- | --- | --- |
+| Empty or the web default `/bin/sh` | `cmd.exe /D` | `/bin/sh` |
+| Auto | Use `where.exe` to look for `pwsh.exe`, then `powershell.exe`, falling back to `cmd.exe` | Bash if present, otherwise sh |
+| Other explicit executable | Passed through unchanged | Passed through unchanged |
+
+On Windows, Auto requires `cmd.exe`. If the image omits `where.exe`, select the PowerShell executable with Custom. Test both a PowerShell image and a minimal image. Confirm that exiting PowerShell ends the session even with a nonzero exit code.
 
 ## First live check
 
 1. Start with a disposable Windows Server VM running Mirantis Container Runtime and a manager at the matching revision. Record the OS build, MCR release and Docker API version.
-2. Run the executable interactively with a writable working directory and a Windows identity authorised for the engine pipe. Set `ARCANE_AGENT=true` and `DOCKER_HOST=npipe:////./pipe/docker_engine`. Supply a fresh manager-issued `ARCANE_AGENT_TOKEN` privately. Keep the pipe local and credentials out of logs.
+2. Run the executable interactively with a writable working directory and a Windows identity authorised for the engine pipe. Set `ARCANE_AGENT=true`. Leave `DOCKER_HOST` unset to test the default `npipe:////./pipe/docker_engine` endpoint. Supply a fresh manager-issued `ARCANE_AGENT_TOKEN` privately. Keep the pipe local and credentials out of logs.
 3. Verify enrolment, the selected host, inventory, inspect and logs. Try start, stop and restart on a disposable container. Compare each result to the local Docker client.
 4. Before testing recreation, record how MCR returns `HostConfig.Binds`, `HostConfig.Mounts` and inspected mounts. Use disposable volumes with a known file and check the file and destination after each operation.
 5. Once interactive operation is verified, test service startup, identity, working directory, recovery after reboot and graceful shutdown separately.
